@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ROTHKO Color Field Music Player">
+  <defs>
+    <!-- Мягкий squircle в стиле иконок Apple macOS / iOS (x=32, y=32, 448x448, rx=104) -->
+    <clipPath id="rothko-squircle-clip">
+      <rect x="32" y="32" width="448" height="448" rx="104" ry="104"/>
+    </clipPath>
+
+    <!-- Мягкая тень под холстом -->
+    <filter id="gallery-shadow" x="-12%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#070405" flood-opacity="0.46"/>
+    </filter>
+
+    <!-- Мягкое растушёвывание краёв цветовых полей Марка Ротко (без бандинга и резких границ) -->
+    <filter id="rothko-feather-lg" x="-18%" y="-22%" width="136%" height="144%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="rothko-feather-md" x="-15%" y="-25%" width="130%" height="150%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="rothko-feather-sm" x="-12%" y="-25%" width="124%" height="150%">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+
+    <!-- Грунт холста: глубокий карминно-терракотовый (Orange and Yellow 1956 / Seagram Murals 1958) -->
+    <linearGradient id="canvas-ground" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5B1917"/>
+      <stop offset="52%" stop-color="#471213"/>
+      <stop offset="100%" stop-color="#28090C"/>
+    </linearGradient>
+
+    <!-- Верхнее большое цветовое поле: светящаяся тёплая охра, шафран и жжёный апельсин -->
+    <radialGradient id="top-field-core" cx="50%" cy="46%" r="64%">
+      <stop offset="0%" stop-color="#F6AD49"/>
+      <stop offset="56%" stop-color="#E37E2A"/>
+      <stop offset="92%" stop-color="#C44E1E"/>
+      <stop offset="100%" stop-color="#9A2D18"/>
+    </radialGradient>
+
+    <linearGradient id="top-field-wash" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F09B38"/>
+      <stop offset="55%" stop-color="#DF7024"/>
+      <stop offset="100%" stop-color="#B8411B"/>
+    </linearGradient>
+
+    <!-- Средняя полоса-горизонт: тёплый золотисто-кремовый просвет (White Center / Horizon Seek) -->
+    <linearGradient id="horizon-band" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#8C271B" stop-opacity="0.75"/>
+      <stop offset="18%" stop-color="#FAD586" stop-opacity="0.95"/>
+      <stop offset="58%" stop-color="#F5B855" stop-opacity="0.92"/>
+      <stop offset="86%" stop-color="#CD5724" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#741E18" stop-opacity="0.7"/>
+    </linearGradient>
+
+    <!-- Нижнее цветовое поле: глубокий матовый оксблад, киноварь и тёмный кармин -->
+    <radialGradient id="bottom-field-core" cx="50%" cy="52%" r="65%">
+      <stop offset="0%" stop-color="#A82B24"/>
+      <stop offset="60%" stop-color="#7D1B1B"/>
+      <stop offset="94%" stop-color="#4E1014"/>
+      <stop offset="100%" stop-color="#370B0E"/>
+    </radialGradient>
+
+    <!-- Деликатный антиалиасинговый блик по периметру squircle в стиле macOS -->
+    <linearGradient id="squircle-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE3C2" stop-opacity="0.45"/>
+      <stop offset="35%" stop-color="#D46634" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0D0406" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Тень под squircle-иконкой -->
+  <rect x="32" y="32" width="448" height="448" rx="104" ry="104" fill="#18080A" filter="url(#gallery-shadow)"/>
+
+  <!-- Внутренняя композиция холста Марка Ротко -->
+  <g clip-path="url(#rothko-squircle-clip)">
+    <!-- 1. Фоновый грунт по всему периметру холста -->
+    <rect x="32" y="32" width="448" height="448" fill="url(#canvas-ground)"/>
+
+    <!-- Мягкий тёплый ореол в центре холста -->
+    <rect x="52" y="54" width="408" height="404" rx="76" ry="76"
+          fill="#7A221C" opacity="0.55" filter="url(#rothko-feather-lg)"/>
+
+    <!-- 2. ВЕРХНЕЕ ПРЯМОУГОЛЬНОЕ ЦВЕТОВОЕ ПОЛЕ (классическая пропорция Ротко) -->
+    <!-- Внешний растушёванный пигментный край -->
+    <rect x="64" y="64" width="384" height="196" rx="34" ry="34"
+          fill="url(#top-field-wash)" filter="url(#rothko-feather-lg)" opacity="0.96"/>
+    <!-- Плотное живописное ядро верхнего прямоугольника -->
+    <rect x="70" y="70" width="372" height="184" rx="28" ry="28"
+          fill="url(#top-field-core)" filter="url(#rothko-feather-md)"/>
+    <!-- Внутреннее солнечное свечение масляного слоя -->
+    <rect x="92" y="88" width="328" height="142" rx="22" ry="22"
+          fill="#F9C162" opacity="0.32" filter="url(#rothko-feather-lg)"/>
+
+    <!-- 3. СРЕДНЯЯ ПОЛОСА — ГОРИЗОНТ (Интерактивная линия Seek) -->
+    <rect x="66" y="274" width="380" height="30" rx="14" ry="14"
+          fill="url(#horizon-band)" filter="url(#rothko-feather-md)"/>
+    <!-- Активный световой просвет прогресса слева направо -->
+    <rect x="76" y="280" width="244" height="18" rx="9" ry="9"
+          fill="#FFF0B8" opacity="0.68" filter="url(#rothko-feather-sm)"/>
+
+    <!-- 4. НИЖНЕЕ ПРЯМОУГОЛЬНОЕ ЦВЕТОВОЕ ПОЛЕ (Глубокий кармин / Seagram Murals) -->
+    <!-- Внешний растушёванный край нижнего блока -->
+    <rect x="66" y="318" width="380" height="126" rx="34" ry="34"
+          fill="#8E221F" filter="url(#rothko-feather-lg)" opacity="0.94"/>
+    <!-- Живописное ядро нижнего прямоугольника -->
+    <rect x="72" y="324" width="368" height="114" rx="26" ry="26"
+          fill="url(#bottom-field-core)" filter="url(#rothko-feather-md)"/>
+    <!-- Глубокий бархатный мазок внутри нижнего поля -->
+    <rect x="96" y="340" width="320" height="82" rx="18" ry="18"
+          fill="#3C0B0F" opacity="0.42" filter="url(#rothko-feather-md)"/>
+
+    <!-- Тончайшая текстура волокон льняного холста -->
+    <g stroke="#FCE6C5" stroke-opacity="0.04" stroke-width="1.5">
+      <line x1="32" y1="104" x2="480" y2="104"/>
+      <line x1="32" y1="148" x2="480" y2="148"/>
+      <line x1="32" y1="192" x2="480" y2="192"/>
+      <line x1="32" y1="236" x2="480" y2="236"/>
+      <line x1="32" y1="289" x2="480" y2="289"/>
+      <line x1="32" y1="352" x2="480" y2="352"/>
+      <line x1="32" y1="396" x2="480" y2="396"/>
+    </g>
+
+    <!-- Мягкое внутреннее виньетирование по краям squircle -->
+    <rect x="32" y="32" width="448" height="448" rx="104" ry="104"
+          fill="none" stroke="#160608" stroke-width="14" stroke-opacity="0.38" filter="url(#rothko-feather-sm)"/>
+  </g>
+
+  <!-- Идеально гладкий кант Apple-style squircle -->
+  <rect x="33.5" y="33.5" width="445" height="445" rx="102.5" ry="102.5"
+        fill="none" stroke="url(#squircle-rim)" stroke-width="3"/>
+  <rect x="32.5" y="32.5" width="447" height="447" rx="103.5" ry="103.5"
+        fill="none" stroke="#0B0304" stroke-width="1.5" stroke-opacity="0.42"/>
+</svg>

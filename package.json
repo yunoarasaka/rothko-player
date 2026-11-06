@@ -1,0 +1,51 @@
+{
+  "name": "rothko-player",
+  "version": "1.0.0",
+  "description": "ROTHKO — Living Mark Rothko Color Field desktop music player for Ubuntu Linux",
+  "author": {
+    "name": "yunoarasaka",
+    "email": "yunoarasaka@noreply.codeberg.org"
+  },
+  "license": "MIT",
+  "homepage": "https://codeberg.org/yunoarasaka/rothko-player",
+  "repository": {
+    "type": "git",
+    "url": "https://codeberg.org/yunoarasaka/rothko-player.git"
+  },
+  "keywords": [
+    "music-player",
+    "audio-player",
+    "rothko",
+    "color-field",
+    "avant-garde",
+    "linux",
+    "ubuntu",
+    "electron"
+  ],
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev:vite": "vite --port 5179",
+    "build:ui": "tsc -b && vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "npm run build:ui && npm run build:electron",
+    "start": "npm run build && electron --no-sandbox ."
+  },
+  "dependencies": {
+    "lucide-react": "^0.460.0",
+    "music-metadata": "^10.6.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "autoprefixer": "^10.4.20",
+    "electron": "^33.2.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

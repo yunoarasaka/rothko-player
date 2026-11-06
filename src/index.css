@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #121011;
+    font-family: "Space Grotesk", "Inter", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+}
+
+/* Custom frameless window drag regions */
+.rothko-drag-region {
+  -webkit-app-region: drag;
+}
+
+.rothko-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Ultra-slow, meditative Rothko breathing animations (1% to 3% organic pigment drift) */
+@keyframes rothkoBreathSlow {
+  0% {
+    transform: scale(1, 1) translate3d(0px, 0px, 0px);
+  }
+  35% {
+    transform: scale(1.018, 0.988) translate3d(2px, -2px, 0px);
+  }
+  70% {
+    transform: scale(0.986, 1.022) translate3d(-2px, 2px, 0px);
+  }
+  100% {
+    transform: scale(1, 1) translate3d(0px, 0px, 0px);
+  }
+}
+
+@keyframes rothkoBreathReverse {
+  0% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(0.976, 1.026);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes rothkoHorizonDrift {
+  0% {
+    transform: scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: scaleX(1.015) scaleY(1.06);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+.rothko-breath-slow {
+  animation: rothkoBreathSlow 22s ease-in-out infinite;
+}
+
+.rothko-breath-reverse {
+  animation: rothkoBreathReverse 17s ease-in-out infinite;
+}
+
+.rothko-horizon-breath {
+  animation: rothkoHorizonDrift 19s ease-in-out infinite;
+}
+
+.rothko-breath-bottom {
+  animation: rothkoBreathSlow 26s ease-in-out infinite reverse;
+}
+
+/* Borderless minimalist scrollbar inside library drawer */
+.rothko-scrollbar::-webkit-scrollbar {
+  width: 3px;
+}
+
+.rothko-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rothko-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.rothko-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
