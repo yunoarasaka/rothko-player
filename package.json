@@ -1,7 +1,8 @@
 {
   "name": "rothko-player",
   "version": "1.0.0",
-  "description": "ROTHKO — Living Mark Rothko Color Field desktop music player for Ubuntu Linux",
+  "description": "ROTHKO — Living Mark Rothko Color Field desktop music player for Ubuntu Linux, Windows, and macOS",
+  "desktopName": "rothko-player",
   "author": {
     "name": "yunoarasaka",
     "email": "yunoarasaka@noreply.codeberg.org"
@@ -28,7 +29,78 @@
     "build:ui": "tsc -b && vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:ui && npm run build:electron",
-    "start": "npm run build && electron --no-sandbox ."
+    "start": "npm run build && electron --no-sandbox .",
+    "dist:linux": "npm run build && electron-builder --linux deb --publish never",
+    "dist:win": "npm run build && electron-builder --win zip --x64 --publish never",
+    "dist:mac": "npm run build && electron-builder --mac zip --x64 --publish never",
+    "dist:all": "npm run build && electron-builder --linux deb --win zip --mac zip --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.yunoarasaka.rothko-player",
+    "productName": "ROTHKO",
+    "executableName": "RothkoPlayer",
+    "copyright": "Copyright © 2026 yunoarasaka",
+    "publish": null,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "icons/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "category": "AudioVideo",
+      "icon": "icons/rothko-player.png",
+      "maintainer": "yunoarasaka <yunoarasaka@noreply.codeberg.org>",
+      "artifactName": "RothkoPlayer-${version}-linux.${ext}",
+      "syncDesktopName": true,
+      "executableArgs": [
+        "--no-sandbox",
+        "--disable-setuid-sandbox"
+      ],
+      "desktop": {
+        "entry": {
+          "Name": "ROTHKO",
+          "Comment": "Аудиоплеер-полотно в стиле живописи цветового поля Марка Ротко",
+          "StartupWMClass": "rothko-player"
+        }
+      }
+    },
+    "deb": {
+      "afterInstall": "build/after-install.sh",
+      "appArmorProfile": "build/apparmor-profile.tpl"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "RothkoPlayer-${version}-win-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.music",
+      "artifactName": "RothkoPlayer-${version}-mac.${ext}",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    }
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
@@ -43,6 +115,7 @@
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
     "electron": "^33.2.0",
+    "electron-builder": "^26.18.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",

@@ -55,7 +55,19 @@ Rather than a standard media player with a background skin, **the player's layou
 
 ---
 
-## Quick Start on Ubuntu Linux
+## Quick Start & Releases (Linux / Windows / macOS)
+
+Pre-built binaries are available in **[Codeberg Releases (v1.0.0)](https://codeberg.org/yunoarasaka/rothko-player/releases)**:
+
+- **Ubuntu / Debian Linux (`.deb` with `--no-sandbox` wrapper & AppArmor profile):**
+  ```bash
+  sudo dpkg -i RothkoPlayer-1.0.0-linux.deb
+  rothko-player
+  ```
+- **Windows (`x64 .zip`):** Extract `RothkoPlayer-1.0.0-win-x64.zip` and run `RothkoPlayer.exe`.
+- **macOS (`.zip`):** Extract `RothkoPlayer-1.0.0-mac.zip` and open `ROTHKO.app`.
+
+### Run from Source on Ubuntu Linux
 
 ```bash
 chmod +x run.sh
@@ -66,4 +78,12 @@ To also ensure all Ubuntu system packages for Electron/audio are installed:
 
 ```bash
 ./run.sh --install-system-deps
+```
+
+### Build Release Packages Locally
+
+```bash
+bun run dist:linux
+bun run dist:win
+bun run dist:mac
 ```
