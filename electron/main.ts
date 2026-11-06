@@ -48,7 +48,49 @@ export interface TrackItem {
   isCuratedDemo?: boolean;
 }
 
+export interface PlaybackSessionState {
+  sourceFolder?: string;
+  trackPaths?: string[];
+  currentTrackPath?: string;
+  currentIndex?: number;
+  currentTime?: number;
+  volume?: number;
+  paletteIndex?: number;
+  autoExtractCoverPalette?: boolean;
+  completeVanishOnIdle?: boolean;
+}
+
 let mainWindow: BrowserWindow | null = null;
+
+function getSessionStatePath(): string {
+  return path.join(app.getPath("userData"), "session-state.json");
+}
+
+function loadSessionState(): PlaybackSessionState | null {
+  try {
+    const p = getSessionStatePath();
+    if (fs.existsSync(p)) {
+      const raw = fs.readFileSync(p, "utf-8");
+      return JSON.parse(raw) as PlaybackSessionState;
+    }
+  } catch {
+    // Ignore corrupt state file
+  }
+  return null;
+}
+
+function saveSessionState(state: PlaybackSessionState): boolean {
+  try {
+    const p = getSessionStatePath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    const tmp = `${p}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf-8");
+    fs.renameSync(tmp, p);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // Register custom protocol before app ready for zero-CORS Web Audio API & <audio> streaming
 protocol.registerSchemesAsPrivileged([
@@ -376,17 +418,47 @@ function createWindow() {
 
 // IPC Handlers
 ipcMain.handle("rothko:init-library", async () => {
+  const savedState = loadSessionState();
+  const demoTracks = ensureDemoGalleryAudio();
+
+  // If user previously opened a custom folder or specific track list, restore it if valid
+  if (savedState?.trackPaths && savedState.trackPaths.length > 0) {
+    const existingPaths = savedState.trackPaths.filter((p) => fs.existsSync(p));
+    if (existingPaths.length > 0) {
+      const restoredTracks = await scanPathsRecursively(existingPaths);
+      if (restoredTracks.length > 0) {
+        return {
+          musicDir: savedState.sourceFolder || path.dirname(existingPaths[0]),
+          tracks: restoredTracks,
+          usingDemo: restoredTracks.every((t) => t.isCuratedDemo),
+          savedState,
+        };
+      }
+    }
+  }
+
   const musicDir = path.join(os.homedir(), "Music");
   let localTracks: TrackItem[] = [];
   if (fs.existsSync(musicDir)) {
     localTracks = await scanPathsRecursively([musicDir]);
   }
-  const demoTracks = ensureDemoGalleryAudio();
   return {
     musicDir,
     tracks: localTracks.length > 0 ? localTracks : demoTracks,
     usingDemo: localTracks.length === 0,
+    savedState,
   };
+});
+
+ipcMain.handle(
+  "rothko:save-state",
+  (_evt, state: PlaybackSessionState): boolean => {
+    return saveSessionState(state);
+  }
+);
+
+ipcMain.on("rothko:save-state-sync", (evt, state: PlaybackSessionState) => {
+  evt.returnValue = saveSessionState(state);
 });
 
 ipcMain.handle("rothko:load-demo-suite", async () => {

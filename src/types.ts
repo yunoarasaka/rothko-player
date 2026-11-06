@@ -14,10 +14,23 @@ export interface TrackItem {
   isCuratedDemo?: boolean;
 }
 
+export interface PlaybackSessionState {
+  sourceFolder?: string;
+  trackPaths?: string[];
+  currentTrackPath?: string;
+  currentIndex?: number;
+  currentTime?: number;
+  volume?: number;
+  paletteIndex?: number;
+  autoExtractCoverPalette?: boolean;
+  completeVanishOnIdle?: boolean;
+}
+
 export interface LibraryInitResponse {
   musicDir: string;
   tracks: TrackItem[];
   usingDemo: boolean;
+  savedState?: PlaybackSessionState | null;
 }
 
 export interface OpenDialogResponse {
@@ -30,6 +43,8 @@ export interface RothkoBridgeAPI {
   loadDemoSuite: () => Promise<LibraryInitResponse>;
   openDialog: (mode: "folder" | "files") => Promise<OpenDialogResponse | null>;
   scanPaths: (paths: string[]) => Promise<TrackItem[]>;
+  saveState: (state: PlaybackSessionState) => Promise<boolean>;
+  saveStateSync: (state: PlaybackSessionState) => boolean;
   windowControl: (action: "fullscreen" | "minimize" | "quit") => void;
   getPathForFile: (file: File) => string;
 }

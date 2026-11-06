@@ -10,7 +10,7 @@ import {
   RothkoPalette,
   extractRothkoPaletteFromCover,
 } from "./palettes";
-import { TrackItem } from "./types";
+import { PlaybackSessionState, TrackItem } from "./types";
 
 function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -90,7 +90,11 @@ export const App: React.FC = () => {
     );
   }, [autoExtractCoverPalette, extractedPalette, paletteIndex]);
 
-  // Initialize library on mount
+  // Pending resume time restored from previous session
+  const pendingResumeTimeRef = useRef<number | null>(null);
+  const isInitializedRef = useRef<boolean>(false);
+
+  // Initialize library and restore saved playback session on mount
   useEffect(() => {
     let mounted = true;
     async function init() {
@@ -103,6 +107,56 @@ export const App: React.FC = () => {
             ? "Rothko Chapel Archive (Built-in Synthesis)"
             : res.musicDir
         );
+
+        const saved = res.savedState;
+        if (saved) {
+          if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) {
+            setVolume(Math.max(0, Math.min(1, saved.volume)));
+          }
+          if (typeof saved.paletteIndex === "number") {
+            setPaletteIndex(saved.paletteIndex);
+          }
+          if (typeof saved.autoExtractCoverPalette === "boolean") {
+            setAutoExtractCoverPalette(saved.autoExtractCoverPalette);
+          }
+          if (typeof saved.completeVanishOnIdle === "boolean") {
+            setCompleteVanishOnIdle(saved.completeVanishOnIdle);
+          }
+
+          let restoredIdx = 0;
+          if (saved.currentTrackPath) {
+            const foundIdx = res.tracks.findIndex(
+              (t) => t.filePath === saved.currentTrackPath
+            );
+            if (foundIdx >= 0) {
+              restoredIdx = foundIdx;
+            } else if (
+              typeof saved.currentIndex === "number" &&
+              saved.currentIndex >= 0 &&
+              saved.currentIndex < res.tracks.length
+            ) {
+              restoredIdx = saved.currentIndex;
+            }
+          } else if (
+            typeof saved.currentIndex === "number" &&
+            saved.currentIndex >= 0 &&
+            saved.currentIndex < res.tracks.length
+          ) {
+            restoredIdx = saved.currentIndex;
+          }
+
+          setCurrentIndex(restoredIdx);
+
+          if (
+            typeof saved.currentTime === "number" &&
+            Number.isFinite(saved.currentTime) &&
+            saved.currentTime > 0.5
+          ) {
+            pendingResumeTimeRef.current = saved.currentTime;
+            setCurrentTime(saved.currentTime);
+          }
+        }
+        isInitializedRef.current = true;
       }
     }
     init();
@@ -214,7 +268,11 @@ export const App: React.FC = () => {
       const encodedPath = encodeURIComponent(currentTrack.filePath);
       audio.src = `rothko-audio://local?path=${encodedPath}`;
       audio.load();
-      setCurrentTime(0);
+      if (pendingResumeTimeRef.current !== null) {
+        setCurrentTime(pendingResumeTimeRef.current);
+      } else {
+        setCurrentTime(0);
+      }
       setDuration(currentTrack.duration || 0);
     }
 
@@ -239,6 +297,69 @@ export const App: React.FC = () => {
       audioRef.current.volume = Math.max(0, Math.min(1, volume));
     }
   }, [volume]);
+
+  // Persist playback session state (track, position, volume, palette, folder)
+  const buildSessionSnapshot = useCallback((): PlaybackSessionState => {
+    const liveTime =
+      audioRef.current && Number.isFinite(audioRef.current.currentTime) && audioRef.current.currentTime > 0
+        ? audioRef.current.currentTime
+        : currentTime;
+    return {
+      sourceFolder,
+      trackPaths: tracks.map((t) => t.filePath),
+      currentTrackPath: currentTrack?.filePath,
+      currentIndex,
+      currentTime: liveTime,
+      volume,
+      paletteIndex,
+      autoExtractCoverPalette,
+      completeVanishOnIdle,
+    };
+  }, [
+    sourceFolder,
+    tracks,
+    currentTrack,
+    currentIndex,
+    currentTime,
+    volume,
+    paletteIndex,
+    autoExtractCoverPalette,
+    completeVanishOnIdle,
+  ]);
+
+  const lastSavedTimeRef = useRef<number>(0);
+
+  // Save state when important settings or track change
+  useEffect(() => {
+    if (!isInitializedRef.current || tracks.length === 0) return;
+    window.RothkoBridge?.saveState(buildSessionSnapshot());
+  }, [
+    currentIndex,
+    volume,
+    paletteIndex,
+    autoExtractCoverPalette,
+    completeVanishOnIdle,
+    sourceFolder,
+    tracks,
+    buildSessionSnapshot,
+  ]);
+
+  // Save synchronously right before window closes/unloads
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (!isInitializedRef.current || tracks.length === 0) return;
+      window.RothkoBridge?.saveStateSync(buildSessionSnapshot());
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [tracks.length, buildSessionSnapshot]);
+
+  const quitWithSave = useCallback(() => {
+    if (isInitializedRef.current && tracks.length > 0) {
+      window.RothkoBridge?.saveStateSync(buildSessionSnapshot());
+    }
+    window.RothkoBridge?.windowControl("quit");
+  }, [tracks.length, buildSessionSnapshot]);
 
   // Mouse idle detector (2.5 seconds -> fade UI to ghostly 12% or 0%)
   const resetIdleTimer = useCallback(() => {
@@ -283,8 +404,10 @@ export const App: React.FC = () => {
   const selectTrack = useCallback(
     (index: number, autoPlay = true) => {
       if (tracks.length === 0) return;
+      pendingResumeTimeRef.current = null;
       const clamped = ((index % tracks.length) + tracks.length) % tracks.length;
       setCurrentIndex(clamped);
+      setCurrentTime(0);
       if (autoPlay) {
         setIsPlaying(true);
       }
@@ -449,12 +572,12 @@ export const App: React.FC = () => {
           } else if (drawerOpen) {
             setDrawerOpen(false);
           } else {
-            window.RothkoBridge?.windowControl("quit");
+            quitWithSave();
           }
           break;
         case "KeyQ":
           e.preventDefault();
-          window.RothkoBridge?.windowControl("quit");
+          quitWithSave();
           break;
       }
     };
@@ -473,6 +596,7 @@ export const App: React.FC = () => {
     drawerOpen,
     showKeyGuide,
     triggerWhisper,
+    quitWithSave,
   ]);
 
   // Horizon Seek Band pointer interaction
@@ -602,12 +726,40 @@ export const App: React.FC = () => {
         ref={audioRef}
         onTimeUpdate={() => {
           if (audioRef.current && !isSeekingRef.current) {
-            setCurrentTime(audioRef.current.currentTime);
+            const t = audioRef.current.currentTime;
+            setCurrentTime(t);
+            const now = Date.now();
+            if (now - lastSavedTimeRef.current > 2000 && isInitializedRef.current) {
+              lastSavedTimeRef.current = now;
+              window.RothkoBridge?.saveState({
+                sourceFolder,
+                trackPaths: tracks.map((tr) => tr.filePath),
+                currentTrackPath: currentTrack?.filePath,
+                currentIndex,
+                currentTime: t,
+                volume,
+                paletteIndex,
+                autoExtractCoverPalette,
+                completeVanishOnIdle,
+              });
+            }
           }
         }}
         onLoadedMetadata={() => {
-          if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
-            setDuration(audioRef.current.duration);
+          if (audioRef.current) {
+            if (Number.isFinite(audioRef.current.duration)) {
+              setDuration(audioRef.current.duration);
+            }
+            if (pendingResumeTimeRef.current !== null) {
+              const target = pendingResumeTimeRef.current;
+              pendingResumeTimeRef.current = null;
+              const maxDur = Number.isFinite(audioRef.current.duration)
+                ? audioRef.current.duration
+                : target + 10;
+              const clamped = Math.max(0, Math.min(target, Math.max(0, maxDur - 0.5)));
+              audioRef.current.currentTime = clamped;
+              setCurrentTime(clamped);
+            }
           }
         }}
         onEnded={nextTrack}
@@ -691,7 +843,7 @@ export const App: React.FC = () => {
           Full
         </button>
         <button
-          onClick={() => window.RothkoBridge?.windowControl("quit")}
+          onClick={quitWithSave}
           className="hover:opacity-100 opacity-75 transition-opacity py-1"
           title="Close Canvas (Q / Esc)"
         >
