@@ -1,109 +1,109 @@
-# ROTHKO — Аудиоплеер в стиле живописи цветового поля Марка Ротко
+# ROTHKO — Living Mark Rothko Color Field Music Player
 
-Авангардный десктопный аудиоплеер для **Ubuntu Linux**, **Windows** и **macOS**, вдохновлённый полотнами **Марка Ротко (Color Field painting)**.
+An avant-garde desktop audio player for **Ubuntu Linux**, **Windows**, and **macOS**, inspired by the **Color Field paintings of Mark Rothko**.
 
-Здесь нет стандартных рамок, кнопок со стрелочками или ползунков — **сам интерфейс плеера является живым, дышащим полотном Марка Ротко**, состоящим из трёх асимметричных растушёванных цветовых полей на глубоком льняном грунте.
-
----
-
-## Визуальная и интерактивная архитектура
-
-1. **Верхнее цветовое поле (`58%` высоты окна):**
-   - Отражает главное эмоциональное и цветовое пространство текущей композиции.
-   - **Клик в любой точке** этого верхнего прямоугольника включает или ставит музыку на **Паузу (Play / Pause)**.
-   - Поле медленно «дышит» (плавно расширяется и сжимается на `1–3%`) и мягко откликается на низкие басовые частоты через FFT-анализатор Web Audio API (`AnalyserNode`), не превращаясь в навязчивый эквалайзер.
-
-2. **Средняя полоса — Горизонт (`10%` высоты окна):**
-   - Работает как интерактивная **полоса перемотки (Seek / Progress Bar)**.
-   - Прогресс трека выглядит как мягкое растушёванное горизонтальное свечение пигмента слева направо.
-   - **Кликни или потяни мышью по горизонтали** вдоль этой полосы, чтобы перемотать композицию в нужное место.
-
-3. **Нижнее цветовое поле (`30%` высоты окна):**
-   - Вмещает призрачную типографику (`Исполнитель — Альбом`, `Название трека` и минималистичные текстовые триггеры `Prev / Play / Next`).
-   - Работает как **вертикальная зона громкости и светимости**: **прокрутка колеса мыши** или **перетаскивание вверх/вниз** внутри нижнего прямоугольника меняет громкость и одновременно меняет насыщенность и яркость пигмента нижнего блока.
-
-4. **Призрачная типографика и режим покоя (Idle Mode / Zero-Chrome UI):**
-   - Через `2.5 секунды` бездействия мыши все верхние элементы управления исчезают, а текст в нижнем поле плавно растворяется до едва заметного призрачного силуэта (`13%` прозрачности) — либо до **`0%` (абсолютно чистый холст)** при переключении клавишей `H`.
-   - При малейшем движении мыши типографика мягко проявляется обратно (`800ms ease`).
-
-5. **Движок палитр Марка Ротко + вытяжка пигментов из обложек:**
-   - Встроены **6 канонических палитр Марка Ротко** с плавным перетеканием оттенков (`5.2 секунды`):
-     - *Seagram Murals (1958)* — глубокий бордовый, бычья кровь и угольно-чёрный грунт.
-     - *No. 61 (Rust and Blue, 1953)* — землистая ржавчина, пыльный индиго и глубокий сланцево-синий.
-     - *Orange and Yellow (1956)* — тёплая охра, жжёный мандарин и мягкий карминный грунт.
-     - *Untitled (Black on Grey, 1969)* — обсидиановый чёрный, пепельно-серый и граница сырого холста.
-     - *No. 14 (1960)* — глубокий ультрамарин, фиолетовый и тёмная сиена.
-     - *White Center (1950)* — венецианская роза, охра, светящийся мел и баклажан.
-   - Если у аудиофайла есть встроенная обложка (`ID3` / `Vorbis` / `FLAC`), плеер автоматически извлекает доминантные цвета и приглушает их до глубоких матовых масляных тонов в духе Ротко.
-
-6. **Выдвижной архив (плейлист) и сохранение сессии:**
-   - Нажатие `L` или клик по правому растушёванному краю окна выдвигает полупрозрачную размытую панель архива.
-   - Поддерживает форматы `.flac`, `.wav`, `.mp3`, `.ogg`, `.m4a`, `.opus`, `.aac`, выбор папки через системный диалог и прямое перетаскивание (**Drag-and-Drop**) файлов или папок прямо на холст.
-   - Если папка `~/Music` пуста, плеер синтезирует 4 медитативных эмбиент-полотна (*Chapel Tapes*), чтобы звук и реактивное дыхание холста работали сразу из коробки.
-   - **Память позиции:** при выходе из плеера автоматически сохраняются текущий трек, точная секунда остановки, открытая папка/очередь, уровень громкости и выбранная палитра. При следующем запуске ты продолжаешь слушать ровно с того же места.
+There are no conventional window frames, arrow buttons, or sliders — **the player interface itself is a living, breathing Mark Rothko canvas**, composed of three asymmetric, feathered color fields layered over a deep linen ground.
 
 ---
 
-## Горячие клавиши и управление
+## Visual & Interactive Architecture
 
-| Клавиша / Действие | Назначение |
+1. **Upper Color Field (`58%` of window height):**
+   - Embodies the primary emotional and chromatic space of the current composition.
+   - **Click anywhere** inside this upper rectangle to toggle **Play / Pause**.
+   - The field slowly "breathes" (gently expanding and contracting by `1–3%`) and subtly responds to low bass frequencies via a Web Audio API FFT analyzer (`AnalyserNode`) without turning into an intrusive visualizer.
+
+2. **Middle Band — The Horizon (`10%` of window height):**
+   - Functions as an interactive **Seek / Progress Bar**.
+   - Track progress appears as a soft, feathered horizontal pigment glow moving from left to right.
+   - **Click or drag horizontally** along this band to seek to any position in the track.
+
+3. **Lower Color Field (`30%` of window height):**
+   - Houses the ghostly typography (`Artist — Album`, `Track Title`, and minimalist text triggers `Prev / Play / Next`).
+   - Acts as a **vertical volume and luminosity zone**: **scrolling the mouse wheel** or **dragging up/down** inside the lower rectangle adjusts the volume while simultaneously shifting the saturation and brightness of the lower pigment block.
+
+4. **Ghost Typography & Idle Mode (Zero-Chrome UI):**
+   - After `2.5 seconds` of mouse inactivity, all upper window controls vanish and the text in the lower field gently dissolves into a barely perceptible ghostly silhouette (`13%` opacity) — or down to **`0%` (pure unadorned canvas)** when toggled with the `H` key.
+   - At the slightest mouse movement, the typography smoothly fades back in (`800ms ease`).
+
+5. **Mark Rothko Palette Engine & Album Art Pigment Extraction:**
+   - Includes **6 canonical Mark Rothko palettes** with smooth cross-fading transitions (`5.2 seconds`):
+     - *Seagram Murals (1958)* — deep burgundy, oxblood, and charcoal-black ground.
+     - *No. 61 (Rust and Blue, 1953)* — earthy rust, dusty indigo, and deep slate blue.
+     - *Orange and Yellow (1956)* — warm ochre, burnt tangerine, and soft carmine ground.
+     - *Untitled (Black on Grey, 1969)* — obsidian black, ash grey, and raw canvas border.
+     - *No. 14 (1960)* — deep ultramarine, violet, and dark sienna.
+     - *White Center (1950)* — Venetian rose, ochre, luminous chalk, and aubergine.
+   - When an audio file contains embedded cover art (`ID3` / `Vorbis` / `FLAC`), the player automatically extracts the dominant colors and mutes them into deep, matte Rothko-esque oil tones.
+
+6. **Slide-Out Archive (Playlist Drawer) & Session Persistence:**
+   - Pressing `L` or clicking the feathered right edge of the window slides out a translucent blurred archive drawer.
+   - Supports `.flac`, `.wav`, `.mp3`, `.ogg`, `.m4a`, `.opus`, and `.aac` formats, folder selection via the system dialog, and direct **Drag-and-Drop** of files or folders straight onto the canvas.
+   - If `~/Music` is empty, the player synthesizes 4 meditative ambient canvases (*Chapel Tapes*) so sound and reactive canvas breathing work right out of the box.
+   - **Position memory:** on exit, the player automatically saves the current track, exact playback position, open folder/queue, volume level, and selected palette. On next launch, playback resumes right where you left off.
+
+---
+
+## Keyboard Shortcuts & Controls
+
+| Key / Action | Function |
 | :--- | :--- |
-| **Клик по верхнему полю** или `Space` | Воспроизведение / Пауза (Play / Pause) |
-| **Перетаскивание по среднему горизонту** | Перемотка трека мышью |
-| `Left` / `Right` | Перемотка назад / вперёд на `5 секунд` |
-| **Колесо мыши / перетаскивание в нижнем поле** | Регулировка громкости и светимости нижнего блока |
-| `Up` / `Down` | Громкость `±5%` |
-| `O` / `Shift+O` | Открыть папку с музыкой / выбрать отдельные аудиофайлы |
-| `L` (или клик по правому краю холста) | Открыть / скрыть минималистичный плейлист-архив |
-| `P` | Переключить палитру Марка Ротко |
-| `H` | Переключить режим покоя (`13% призрачный текст` / `0% чистый холст`) |
-| `N` / `B` (или `]` / `[`) | Следующий / Предыдущий трек |
-| `F` | Полноэкранный галерейный режим |
-| `K` или `?` | Показать / скрыть подсказку по клавишам |
-| `Esc` / `Q` | Закрыть архив или выйти из плеера (с сохранением позиции) |
+| **Click Upper Field** or `Space` | Play / Pause |
+| **Drag across Middle Horizon** | Seek through track |
+| `Left` / `Right` | Seek backward / forward by `5 seconds` |
+| **Scroll / Drag in Lower Field** | Adjust volume and lower field luminosity |
+| `Up` / `Down` | Volume `±5%` |
+| `O` / `Shift+O` | Open music folder / select individual audio files |
+| `L` (or click right canvas edge) | Toggle minimalist playlist archive drawer |
+| `P` | Cycle Mark Rothko color palette |
+| `H` | Toggle idle mode (`13% ghost text` / `0% pure canvas`) |
+| `N` / `B` (or `]` / `[`) | Next / Previous track |
+| `F` | Fullscreen gallery mode |
+| `K` or `?` | Show / hide keyboard shortcuts overlay |
+| `Esc` / `Q` | Close archive drawer or quit player (saving position) |
 
 ---
 
-## Готовые сборки (Linux / Windows / macOS)
+## Prebuilt Binaries (Linux / Windows / macOS)
 
-Скачать готовые релизы можно в разделе **[Releases (v1.0.0)](https://codeberg.org/yunoarasaka/rothko-player/releases)**:
+Download ready-to-run packages from **[Releases (v1.0.0)](https://codeberg.org/yunoarasaka/rothko-player/releases)**:
 
-- **Ubuntu / Debian Linux (`.deb` со встроенным `--no-sandbox` и профилем AppArmor):**
+- **Ubuntu / Debian Linux (`.deb` with built-in `--no-sandbox` wrapper and AppArmor profile):**
   ```bash
   sudo dpkg -i RothkoPlayer-1.0.0-linux.deb
   rothko-player
   ```
-- **Windows (`x64 .zip`):** распакуй `RothkoPlayer-1.0.0-win-x64.zip` и запусти `RothkoPlayer.exe`.
-- **macOS (`.zip`):** распакуй `RothkoPlayer-1.0.0-mac.zip` и открой `ROTHKO.app`.
+- **Windows (`x64 .zip`):** extract `RothkoPlayer-1.0.0-win-x64.zip` and run `RothkoPlayer.exe`.
+- **macOS (`.zip`):** extract `RothkoPlayer-1.0.0-mac.zip` and open `ROTHKO.app`.
 
 ---
 
-## Запуск из исходников и сборка
+## Running from Source & Building
 
-### Быстрый запуск на Ubuntu Linux
+### Quick Start on Ubuntu Linux
 
 ```bash
 chmod +x run.sh
 ./run.sh
 ```
 
-Для установки системных библиотек Ubuntu (если запускается на чистой системе):
+To install required Ubuntu system libraries (if running on a fresh system):
 
 ```bash
 ./run.sh --install-system-deps
 ```
 
-Для установки иконки **squircle** и ярлыка **ROTHKO** в меню приложений Ubuntu / GNOME:
+To install the **squircle** icon and **ROTHKO** launcher into the Ubuntu / GNOME application menu:
 
 ```bash
 ./install_desktop.sh
 ```
 
-### Локальная сборка пакетов
+### Building Packages Locally
 
 ```bash
 bun install
-bun run dist:linux   # сборка .deb пакета под Linux
-bun run dist:win     # сборка .zip архива под Windows x64
-bun run dist:mac     # сборка .zip архива под macOS
+bun run dist:linux   # Build .deb package for Linux
+bun run dist:win     # Build .zip archive for Windows x64
+bun run dist:mac     # Build .zip archive for macOS
 ```
