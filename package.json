@@ -5,13 +5,13 @@
   "desktopName": "rothko-player",
   "author": {
     "name": "yunoarasaka",
-    "email": "yunoarasaka@noreply.codeberg.org"
+    "email": "yunoarasaka@users.noreply.github.com"
   },
   "license": "MIT",
-  "homepage": "https://codeberg.org/yunoarasaka/rothko-player",
+  "homepage": "https://github.com/yunoarasaka/rothko-player",
   "repository": {
     "type": "git",
-    "url": "https://codeberg.org/yunoarasaka/rothko-player.git"
+    "url": "https://github.com/yunoarasaka/rothko-player.git"
   },
   "keywords": [
     "music-player",
@@ -57,7 +57,7 @@
       ],
       "category": "AudioVideo",
       "icon": "icons/rothko-player.png",
-      "maintainer": "yunoarasaka <yunoarasaka@noreply.codeberg.org>",
+      "maintainer": "yunoarasaka <yunoarasaka@users.noreply.github.com>",
       "artifactName": "RothkoPlayer-${version}-linux.${ext}",
       "syncDesktopName": true,
       "executableArgs": [

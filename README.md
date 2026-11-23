@@ -66,7 +66,7 @@ There are no conventional window frames, arrow buttons, or sliders — **the pla
 
 ## Prebuilt Binaries (Linux / Windows / macOS)
 
-Download ready-to-run packages from **[Releases (v1.0.0)](https://codeberg.org/yunoarasaka/rothko-player/releases)**:
+Download ready-to-run packages from **[Releases (v1.0.0)](https://github.com/yunoarasaka/rothko-player/releases)**:
 
 - **Ubuntu / Debian Linux (`.deb` with built-in `--no-sandbox` wrapper and AppArmor profile):**
   ```bash
