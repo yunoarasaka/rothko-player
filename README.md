@@ -70,7 +70,7 @@ Download ready-to-run packages from **[Releases (v1.0.1)](https://github.com/yun
 
 - **Ubuntu / Debian Linux (`.deb` with built-in `--no-sandbox` wrapper and AppArmor profile):**
   ```bash
-  sudo dpkg -i RothkoPlayer-1.0.1-linux.deb
+  sudo apt install ./RothkoPlayer-1.0.1-linux.deb
   rothko-player
   ```
 - **Windows (`x64 .zip`):** extract `RothkoPlayer-1.0.1-win-x64.zip` and run `RothkoPlayer.exe`.
