@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("RothkoBridge", {
   openDialog: (mode: "folder" | "files") =>
     ipcRenderer.invoke("rothko:open-dialog", mode),
   scanPaths: (paths: string[]) => ipcRenderer.invoke("rothko:scan-paths", paths),
+  getTrackCover: (filePath: string) =>
+    ipcRenderer.invoke("rothko:get-track-cover", filePath),
   saveState: (state: unknown) => ipcRenderer.invoke("rothko:save-state", state),
   saveStateSync: (state: unknown) =>
     ipcRenderer.sendSync("rothko:save-state-sync", state),

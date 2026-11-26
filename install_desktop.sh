@@ -19,10 +19,9 @@ EOF
 chmod +x "${BIN_DIR}/rothko-player"
 
 # 2. Копируем векторную круглую иконку и рендерим PNG (48, 64, 128, 256, 512)
-cp "${APP_DIR}/rothko-player.svg" "${HICOLOR_DIR}/scalable/apps/rothko-player.svg"
-cp "${APP_DIR}/rothko-player.svg" "${LOCAL_ICONS_DIR}/rothko-player.svg"
+cp "${LOCAL_ICONS_DIR}/rothko-player.svg" "${HICOLOR_DIR}/scalable/apps/rothko-player.svg"
 
-python3 - "${APP_DIR}/rothko-player.svg" "${ICONS_BASE}" "${LOCAL_ICONS_DIR}" <<'PYEOF'
+python3 - "${LOCAL_ICONS_DIR}/rothko-player.svg" "${ICONS_BASE}" "${LOCAL_ICONS_DIR}" <<'PYEOF'
 import re
 import sys
 from pathlib import Path
@@ -72,7 +71,7 @@ update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
 
 # Меняем имя иконки, чтобы GNOME Shell мгновенно сбросил текстурный кэш и подхватил новый squircle
 cp "${LOCAL_ICONS_DIR}/rothko-player.png" "${ICONS_BASE}/rothko-canvas.png"
-cp "${APP_DIR}/rothko-player.svg" "${HICOLOR_DIR}/scalable/apps/rothko-canvas.svg"
+cp "${LOCAL_ICONS_DIR}/rothko-player.svg" "${HICOLOR_DIR}/scalable/apps/rothko-canvas.svg"
 for size in 48 64 128 256 512; do
   cp "${HICOLOR_DIR}/${size}x${size}/apps/rothko-player.png" "${HICOLOR_DIR}/${size}x${size}/apps/rothko-canvas.png"
 done

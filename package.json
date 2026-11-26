@@ -26,7 +26,7 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev:vite": "vite --port 5179",
-    "build:ui": "tsc -b && vite build",
+    "build:ui": "tsc --noEmit && vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:ui && npm run build:electron",
     "start": "npm run build && electron --no-sandbox .",
@@ -67,7 +67,7 @@
       "desktop": {
         "entry": {
           "Name": "ROTHKO",
-          "Comment": "Аудиоплеер-полотно в стиле живописи цветового поля Марка Ротко",
+          "Comment": "Mark Rothko Color Field desktop music player",
           "StartupWMClass": "rothko-player"
         }
       }
@@ -103,7 +103,6 @@
     }
   },
   "dependencies": {
-    "lucide-react": "^0.460.0",
     "music-metadata": "^10.6.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

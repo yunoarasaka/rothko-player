@@ -7,7 +7,7 @@ export interface TrackItem {
   album: string;
   year?: number;
   duration: number;
-  coverDataUrl: string | null;
+  coverDataUrl?: string | null;
   format?: string;
   sampleRate?: number;
   bitsPerSample?: number;
@@ -24,6 +24,7 @@ export interface PlaybackSessionState {
   paletteIndex?: number;
   autoExtractCoverPalette?: boolean;
   completeVanishOnIdle?: boolean;
+  usingDemo?: boolean;
 }
 
 export interface LibraryInitResponse {
@@ -43,6 +44,7 @@ export interface RothkoBridgeAPI {
   loadDemoSuite: () => Promise<LibraryInitResponse>;
   openDialog: (mode: "folder" | "files") => Promise<OpenDialogResponse | null>;
   scanPaths: (paths: string[]) => Promise<TrackItem[]>;
+  getTrackCover: (filePath: string) => Promise<string | null>;
   saveState: (state: PlaybackSessionState) => Promise<boolean>;
   saveStateSync: (state: PlaybackSessionState) => boolean;
   windowControl: (action: "fullscreen" | "minimize" | "quit") => void;

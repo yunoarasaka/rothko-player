@@ -20,6 +20,15 @@ function formatDuration(sec: number): string {
   return `${mins}:${rem.toString().padStart(2, "0")}`;
 }
 
+function getParentFolder(filePath: string): string {
+  const normalized = filePath.replace(/[\\/]+$/, "");
+  const lastSep = Math.max(
+    normalized.lastIndexOf("/"),
+    normalized.lastIndexOf("\\")
+  );
+  return lastSep > 0 ? normalized.slice(0, lastSep) : normalized;
+}
+
 export const App: React.FC = () => {
   // Library & playback state
   const [tracks, setTracks] = useState<TrackItem[]>([]);
@@ -29,6 +38,7 @@ export const App: React.FC = () => {
   const [duration, setDuration] = useState<number>(0);
   const [volume, setVolume] = useState<number>(0.78);
   const [sourceFolder, setSourceFolder] = useState<string>("~/Music");
+  const [usingDemo, setUsingDemo] = useState<boolean>(false);
 
   // Rothko Palette Engine state
   const [paletteIndex, setPaletteIndex] = useState<number>(0);
@@ -45,10 +55,6 @@ export const App: React.FC = () => {
   const [showKeyGuide, setShowKeyGuide] = useState<boolean>(false);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
 
-  // Subtle reactive low-frequency energy (0.0 to 1.0)
-  const [bassEnergy, setBassEnergy] = useState<number>(0);
-  const [midEnergy, setMidEnergy] = useState<number>(0);
-
   // Transient whisper indicator when user adjusts volume, seeks, or switches palette
   const [whisperHint, setWhisperHint] = useState<string | null>(null);
   const whisperTimeoutRef = useRef<number | null>(null);
@@ -57,15 +63,23 @@ export const App: React.FC = () => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const rafRef = useRef<number | null>(null);
+  const smoothedBassRef = useRef<number>(0);
+  const smoothedMidRef = useRef<number>(0);
+  const consecutiveErrorsRef = useRef<number>(0);
 
-  // Interaction drag refs for Horizon Seek & Bottom Field Volume
+  // DOM refs for zero-rerender 60fps breathing & pointer interactions
+  const canvasMainRef = useRef<HTMLElement | null>(null);
   const horizonRef = useRef<HTMLDivElement | null>(null);
   const bottomFieldRef = useRef<HTMLDivElement | null>(null);
   const isSeekingRef = useRef<boolean>(false);
   const isAdjustingVolumeRef = useRef<boolean>(false);
   const idleTimerRef = useRef<number | null>(null);
+
+  // Cover palette cache keyed by track id
+  const extractedPaletteCacheRef = useRef<Map<string, RothkoPalette | null>>(
+    new Map()
+  );
 
   const currentTrack: TrackItem | undefined = tracks[currentIndex];
 
@@ -79,16 +93,33 @@ export const App: React.FC = () => {
     }, 1900);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (whisperTimeoutRef.current) {
+        window.clearTimeout(whisperTimeoutRef.current);
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
+
   // Active palette resolution
+  const normalizedPaletteIndex =
+    ((paletteIndex % CURATED_ROTHKO_PALETTES.length) +
+      CURATED_ROTHKO_PALETTES.length) %
+    CURATED_ROTHKO_PALETTES.length;
+
   const activePalette: RothkoPalette = useMemo(() => {
     if (autoExtractCoverPalette && extractedPalette) {
       return extractedPalette;
     }
     return (
-      CURATED_ROTHKO_PALETTES[paletteIndex % CURATED_ROTHKO_PALETTES.length] ||
+      CURATED_ROTHKO_PALETTES[normalizedPaletteIndex] ||
       CURATED_ROTHKO_PALETTES[0]
     );
-  }, [autoExtractCoverPalette, extractedPalette, paletteIndex]);
+  }, [autoExtractCoverPalette, extractedPalette, normalizedPaletteIndex]);
 
   // Pending resume time restored from previous session
   const pendingResumeTimeRef = useRef<number | null>(null);
@@ -102,6 +133,7 @@ export const App: React.FC = () => {
         const res = await window.RothkoBridge.initLibrary();
         if (!mounted) return;
         setTracks(res.tracks);
+        setUsingDemo(res.usingDemo);
         setSourceFolder(
           res.usingDemo
             ? "Rothko Chapel Archive (Built-in Synthesis)"
@@ -110,10 +142,16 @@ export const App: React.FC = () => {
 
         const saved = res.savedState;
         if (saved) {
-          if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) {
+          if (
+            typeof saved.volume === "number" &&
+            Number.isFinite(saved.volume)
+          ) {
             setVolume(Math.max(0, Math.min(1, saved.volume)));
           }
-          if (typeof saved.paletteIndex === "number") {
+          if (
+            typeof saved.paletteIndex === "number" &&
+            Number.isFinite(saved.paletteIndex)
+          ) {
             setPaletteIndex(saved.paletteIndex);
           }
           if (typeof saved.autoExtractCoverPalette === "boolean") {
@@ -165,27 +203,47 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Update palette smoothly when track changes
+  // Lazily fetch cover thumbnail and extract pigment palette only for the active track
   useEffect(() => {
-    if (!currentTrack) return;
-    let cancelled = false;
-
-    if (currentTrack.coverDataUrl && autoExtractCoverPalette) {
-      extractRothkoPaletteFromCover(
-        currentTrack.coverDataUrl,
-        currentTrack.album || currentTrack.title
-      ).then((pal) => {
-        if (!cancelled) setExtractedPalette(pal);
-      });
-    } else {
+    if (!currentTrack || !autoExtractCoverPalette) {
       setExtractedPalette(null);
-      setPaletteIndex((currentIndex) % CURATED_ROTHKO_PALETTES.length);
+      return;
     }
 
+    const cacheKey = currentTrack.id;
+    if (extractedPaletteCacheRef.current.has(cacheKey)) {
+      setExtractedPalette(extractedPaletteCacheRef.current.get(cacheKey) ?? null);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadCoverPalette() {
+      let coverUrl = currentTrack?.coverDataUrl ?? null;
+      if (!coverUrl && currentTrack && !currentTrack.isCuratedDemo && window.RothkoBridge) {
+        coverUrl = await window.RothkoBridge.getTrackCover(currentTrack.filePath);
+      }
+      if (cancelled) return;
+
+      if (coverUrl && currentTrack) {
+        const pal = await extractRothkoPaletteFromCover(
+          coverUrl,
+          currentTrack.album || currentTrack.title
+        );
+        if (!cancelled) {
+          extractedPaletteCacheRef.current.set(cacheKey, pal);
+          setExtractedPalette(pal);
+        }
+      } else {
+        extractedPaletteCacheRef.current.set(cacheKey, null);
+        setExtractedPalette(null);
+      }
+    }
+
+    loadCoverPalette();
     return () => {
       cancelled = true;
     };
-  }, [currentTrack, currentIndex, autoExtractCoverPalette]);
+  }, [currentTrack, autoExtractCoverPalette]);
 
   // Setup Web Audio API FFT analyzer for subtle low-frequency breathing
   const ensureAudioGraph = useCallback(() => {
@@ -206,18 +264,26 @@ export const App: React.FC = () => {
 
       audioCtxRef.current = ctx;
       analyserRef.current = analyser;
-      sourceNodeRef.current = src;
     }
     if (audioCtxRef.current.state !== "running") {
       audioCtxRef.current.resume().catch(() => {});
     }
   }, []);
 
-  // Animation loop for low-frequency meditative breathing
+  // Zero-rerender 60fps animation loop for low-frequency meditative breathing
   useEffect(() => {
     const freqData = new Uint8Array(128);
-    let smoothedBass = 0;
-    let smoothedMid = 0;
+
+    const applyEnergyVars = (bass: number, mid: number) => {
+      const el = canvasMainRef.current;
+      if (!el) return;
+      el.style.setProperty("--rothko-breath-x", (1 + bass * 0.022).toFixed(4));
+      el.style.setProperty("--rothko-breath-y", (1 + bass * 0.028).toFixed(4));
+      el.style.setProperty(
+        "--rothko-horizon-glow",
+        `${(22 + mid * 34).toFixed(1)}px`
+      );
+    };
 
     const tick = () => {
       if (analyserRef.current && isPlaying) {
@@ -236,23 +302,40 @@ export const App: React.FC = () => {
         }
         const rawMid = midSum / (16 * 255);
 
-        smoothedBass = smoothedBass * 0.92 + rawBass * 0.08;
-        smoothedMid = smoothedMid * 0.93 + rawMid * 0.07;
+        smoothedBassRef.current = smoothedBassRef.current * 0.92 + rawBass * 0.08;
+        smoothedMidRef.current = smoothedMidRef.current * 0.93 + rawMid * 0.07;
 
-        setBassEnergy(smoothedBass);
-        setMidEnergy(smoothedMid);
+        applyEnergyVars(smoothedBassRef.current, smoothedMidRef.current);
+        rafRef.current = requestAnimationFrame(tick);
       } else {
-        smoothedBass *= 0.95;
-        smoothedMid *= 0.95;
-        setBassEnergy(smoothedBass);
-        setMidEnergy(smoothedMid);
+        smoothedBassRef.current *= 0.92;
+        smoothedMidRef.current *= 0.92;
+
+        if (smoothedBassRef.current < 0.001 && smoothedMidRef.current < 0.001) {
+          smoothedBassRef.current = 0;
+          smoothedMidRef.current = 0;
+          applyEnergyVars(0, 0);
+          rafRef.current = null;
+          return;
+        }
+        applyEnergyVars(smoothedBassRef.current, smoothedMidRef.current);
+        rafRef.current = requestAnimationFrame(tick);
       }
-      rafRef.current = requestAnimationFrame(tick);
     };
 
-    rafRef.current = requestAnimationFrame(tick);
+    if (
+      isPlaying ||
+      smoothedBassRef.current > 0.001 ||
+      smoothedMidRef.current > 0.001
+    ) {
+      rafRef.current = requestAnimationFrame(tick);
+    }
+
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
     };
   }, [isPlaying]);
 
@@ -298,24 +381,8 @@ export const App: React.FC = () => {
     }
   }, [volume]);
 
-  // Persist playback session state (track, position, volume, palette, folder)
-  const buildSessionSnapshot = useCallback((): PlaybackSessionState => {
-    const liveTime =
-      audioRef.current && Number.isFinite(audioRef.current.currentTime) && audioRef.current.currentTime > 0
-        ? audioRef.current.currentTime
-        : currentTime;
-    return {
-      sourceFolder,
-      trackPaths: tracks.map((t) => t.filePath),
-      currentTrackPath: currentTrack?.filePath,
-      currentIndex,
-      currentTime: liveTime,
-      volume,
-      paletteIndex,
-      autoExtractCoverPalette,
-      completeVanishOnIdle,
-    };
-  }, [
+  // Ref-backed snapshot builder so session saves & global listeners never thrash on currentTime updates
+  const sessionMetaRef = useRef({
     sourceFolder,
     tracks,
     currentTrack,
@@ -325,11 +392,47 @@ export const App: React.FC = () => {
     paletteIndex,
     autoExtractCoverPalette,
     completeVanishOnIdle,
-  ]);
+    usingDemo,
+  });
+
+  sessionMetaRef.current = {
+    sourceFolder,
+    tracks,
+    currentTrack,
+    currentIndex,
+    currentTime,
+    volume,
+    paletteIndex,
+    autoExtractCoverPalette,
+    completeVanishOnIdle,
+    usingDemo,
+  };
+
+  const buildSessionSnapshot = useCallback((): PlaybackSessionState => {
+    const meta = sessionMetaRef.current;
+    const liveTime =
+      audioRef.current &&
+      Number.isFinite(audioRef.current.currentTime) &&
+      audioRef.current.currentTime > 0
+        ? audioRef.current.currentTime
+        : meta.currentTime;
+    return {
+      sourceFolder: meta.sourceFolder,
+      trackPaths: meta.tracks.map((t) => t.filePath),
+      currentTrackPath: meta.currentTrack?.filePath,
+      currentIndex: meta.currentIndex,
+      currentTime: liveTime,
+      volume: meta.volume,
+      paletteIndex: meta.paletteIndex,
+      autoExtractCoverPalette: meta.autoExtractCoverPalette,
+      completeVanishOnIdle: meta.completeVanishOnIdle,
+      usingDemo: meta.usingDemo,
+    };
+  }, []);
 
   const lastSavedTimeRef = useRef<number>(0);
 
-  // Save state when important settings or track change
+  // Save state only when meaningful settings, track, or library change (NOT on every timeupdate)
   useEffect(() => {
     if (!isInitializedRef.current || tracks.length === 0) return;
     window.RothkoBridge?.saveState(buildSessionSnapshot());
@@ -341,27 +444,29 @@ export const App: React.FC = () => {
     completeVanishOnIdle,
     sourceFolder,
     tracks,
+    usingDemo,
     buildSessionSnapshot,
   ]);
 
-  // Save synchronously right before window closes/unloads
+  // Save synchronously right before window closes/unloads (registered once)
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (!isInitializedRef.current || tracks.length === 0) return;
+      if (!isInitializedRef.current || sessionMetaRef.current.tracks.length === 0)
+        return;
       window.RothkoBridge?.saveStateSync(buildSessionSnapshot());
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [tracks.length, buildSessionSnapshot]);
+  }, [buildSessionSnapshot]);
 
   const quitWithSave = useCallback(() => {
-    if (isInitializedRef.current && tracks.length > 0) {
+    if (isInitializedRef.current && sessionMetaRef.current.tracks.length > 0) {
       window.RothkoBridge?.saveStateSync(buildSessionSnapshot());
     }
     window.RothkoBridge?.windowControl("quit");
-  }, [tracks.length, buildSessionSnapshot]);
+  }, [buildSessionSnapshot]);
 
-  // Mouse idle detector (2.5 seconds -> fade UI to ghostly 12% or 0%)
+  // Mouse idle detector (2.5 seconds -> fade UI to ghostly 13% or 0%)
   const resetIdleTimer = useCallback(() => {
     setIsIdle(false);
     if (idleTimerRef.current) {
@@ -398,8 +503,17 @@ export const App: React.FC = () => {
     } else {
       setIsPlaying(false);
       triggerWhisper("STILLNESS");
+      if (isInitializedRef.current) {
+        window.RothkoBridge?.saveState(buildSessionSnapshot());
+      }
     }
-  }, [currentTrack, isPlaying, ensureAudioGraph, triggerWhisper]);
+  }, [
+    currentTrack,
+    isPlaying,
+    ensureAudioGraph,
+    triggerWhisper,
+    buildSessionSnapshot,
+  ]);
 
   const selectTrack = useCallback(
     (index: number, autoPlay = true) => {
@@ -408,11 +522,14 @@ export const App: React.FC = () => {
       const clamped = ((index % tracks.length) + tracks.length) % tracks.length;
       setCurrentIndex(clamped);
       setCurrentTime(0);
+      if (autoExtractCoverPalette) {
+        setPaletteIndex(clamped % CURATED_ROTHKO_PALETTES.length);
+      }
       if (autoPlay) {
         setIsPlaying(true);
       }
     },
-    [tracks.length]
+    [tracks.length, autoExtractCoverPalette]
   );
 
   const nextTrack = useCallback(() => {
@@ -458,9 +575,14 @@ export const App: React.FC = () => {
       if (!window.RothkoBridge) return;
       const res = await window.RothkoBridge.openDialog(mode);
       if (res && res.tracks.length > 0) {
+        pendingResumeTimeRef.current = null;
+        consecutiveErrorsRef.current = 0;
+        extractedPaletteCacheRef.current.clear();
         setTracks(res.tracks);
+        setUsingDemo(false);
         setSourceFolder(res.sourcePath);
         setCurrentIndex(0);
+        setCurrentTime(0);
         setIsPlaying(true);
         triggerWhisper(`LOADED ${res.tracks.length} CANVASES`);
       }
@@ -472,9 +594,14 @@ export const App: React.FC = () => {
     if (!window.RothkoBridge) return;
     const res = await window.RothkoBridge.loadDemoSuite();
     if (res && res.tracks.length > 0) {
+      pendingResumeTimeRef.current = null;
+      consecutiveErrorsRef.current = 0;
+      extractedPaletteCacheRef.current.clear();
       setTracks(res.tracks);
+      setUsingDemo(true);
       setSourceFolder(res.musicDir);
       setCurrentIndex(0);
+      setCurrentTime(0);
       setIsPlaying(true);
       triggerWhisper("ROTHKO CHAPEL TAPES RESTORED");
     }
@@ -482,6 +609,7 @@ export const App: React.FC = () => {
 
   const cyclePalette = useCallback(() => {
     setAutoExtractCoverPalette(false);
+    setExtractedPalette(null);
     setPaletteIndex((prev) => {
       const next = (prev + 1) % CURATED_ROTHKO_PALETTES.length;
       const p = CURATED_ROTHKO_PALETTES[next];
@@ -495,6 +623,9 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       resetIdleTimer();
       if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       ) {
@@ -525,7 +656,7 @@ export const App: React.FC = () => {
             triggerWhisper(
               next
                 ? "IDLE MODE: PURE CANVAS (0%)"
-                : "IDLE MODE: GHOST TYPOGRAPHY (12%)"
+                : "IDLE MODE: GHOST TYPOGRAPHY (13%)"
             );
             return next;
           });
@@ -635,6 +766,19 @@ export const App: React.FC = () => {
     [triggerWhisper]
   );
 
+  // Non-passive native wheel listener for bottom volume field
+  useEffect(() => {
+    const el = bottomFieldRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const step = e.deltaY < 0 ? 0.04 : -0.04;
+      adjustVolumeRelative(step);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [adjustVolumeRelative]);
+
   useEffect(() => {
     const onMouseMove = (e: MouseEvent) => {
       if (isSeekingRef.current) {
@@ -673,9 +817,14 @@ export const App: React.FC = () => {
       if (paths.length > 0) {
         const scanned = await window.RothkoBridge.scanPaths(paths);
         if (scanned.length > 0) {
+          pendingResumeTimeRef.current = null;
+          consecutiveErrorsRef.current = 0;
+          extractedPaletteCacheRef.current.clear();
           setTracks(scanned);
-          setSourceFolder(paths[0]);
+          setUsingDemo(false);
+          setSourceFolder(getParentFolder(scanned[0].filePath));
           setCurrentIndex(0);
+          setCurrentTime(0);
           setIsPlaying(true);
           triggerWhisper(`CANVAS INFUSED WITH ${scanned.length} TRACKS`);
         }
@@ -683,6 +832,18 @@ export const App: React.FC = () => {
     },
     [triggerWhisper]
   );
+
+  const handleAudioError = useCallback(() => {
+    if (!currentTrack) return;
+    consecutiveErrorsRef.current += 1;
+    if (tracks.length > 1 && consecutiveErrorsRef.current < tracks.length) {
+      triggerWhisper("UNSUPPORTED AUDIO · SKIPPING");
+      selectTrack(currentIndex + 1, isPlaying);
+    } else {
+      setIsPlaying(false);
+      triggerWhisper("UNABLE TO PLAY TRACK");
+    }
+  }, [currentTrack, tracks.length, currentIndex, isPlaying, selectTrack, triggerWhisper]);
 
   // Computed visual metrics
   const progressPercent =
@@ -694,11 +855,6 @@ export const App: React.FC = () => {
       ? 0
       : 0.13
     : 0.78;
-
-  // Dynamic bass scale (1.000 to 1.026) — subtle meditative breathing, never EDM flashy
-  const topBreathScaleX = 1 + bassEnergy * 0.022;
-  const topBreathScaleY = 1 + bassEnergy * 0.028;
-  const horizonGlowSpread = 22 + midEnergy * 34;
 
   // Volume shifts bottom block's saturation and brightness subtly
   const bottomFilterStyle = `saturate(${0.65 + volume * 0.65}) brightness(${
@@ -729,23 +885,17 @@ export const App: React.FC = () => {
             const t = audioRef.current.currentTime;
             setCurrentTime(t);
             const now = Date.now();
-            if (now - lastSavedTimeRef.current > 2000 && isInitializedRef.current) {
+            if (
+              now - lastSavedTimeRef.current > 3000 &&
+              isInitializedRef.current
+            ) {
               lastSavedTimeRef.current = now;
-              window.RothkoBridge?.saveState({
-                sourceFolder,
-                trackPaths: tracks.map((tr) => tr.filePath),
-                currentTrackPath: currentTrack?.filePath,
-                currentIndex,
-                currentTime: t,
-                volume,
-                paletteIndex,
-                autoExtractCoverPalette,
-                completeVanishOnIdle,
-              });
+              window.RothkoBridge?.saveState(buildSessionSnapshot());
             }
           }
         }}
         onLoadedMetadata={() => {
+          consecutiveErrorsRef.current = 0;
           if (audioRef.current) {
             if (Number.isFinite(audioRef.current.duration)) {
               setDuration(audioRef.current.duration);
@@ -756,19 +906,35 @@ export const App: React.FC = () => {
               const maxDur = Number.isFinite(audioRef.current.duration)
                 ? audioRef.current.duration
                 : target + 10;
-              const clamped = Math.max(0, Math.min(target, Math.max(0, maxDur - 0.5)));
+              const clamped = Math.max(
+                0,
+                Math.min(target, Math.max(0, maxDur - 0.5))
+              );
               audioRef.current.currentTime = clamped;
               setCurrentTime(clamped);
             }
           }
         }}
+        onPlaying={() => {
+          consecutiveErrorsRef.current = 0;
+        }}
+        onError={handleAudioError}
         onEnded={nextTrack}
       />
 
       {/* Global SVG Filter Definition for Organic Matte Pigment & Raw Linen Canvas Texture */}
-      <svg className="pointer-events-none fixed inset-0 w-0 h-0 opacity-0" aria-hidden="true">
+      <svg
+        className="pointer-events-none fixed inset-0 w-0 h-0 opacity-0"
+        aria-hidden="true"
+      >
         <defs>
-          <filter id="rothko-canvas-grain" x="0%" y="0%" width="100%" height="100%">
+          <filter
+            id="rothko-canvas-grain"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+          >
             <feTurbulence
               type="fractalNoise"
               baseFrequency="0.82"
@@ -855,7 +1021,10 @@ export const App: React.FC = () => {
           THE MARK ROTHKO STACKED COLOR FIELD COMPOSITION
           Outer raw canvas ground surrounds the 3 asymmetrical feathered blocks
       ====================================================================== */}
-      <main className="relative w-full h-full px-8 sm:px-12 md:px-16 py-9 sm:py-12 flex flex-col justify-between gap-3 sm:gap-4 z-10">
+      <main
+        ref={canvasMainRef}
+        className="relative w-full h-full px-8 sm:px-12 md:px-16 py-9 sm:py-12 flex flex-col justify-between gap-3 sm:gap-4 z-10"
+      >
         {/* -------------------------------------------------------------------
             1. TOP RECTANGLE (58% height):
                Primary Emotional Color Space. Clicking anywhere toggles Play/Pause.
@@ -865,7 +1034,8 @@ export const App: React.FC = () => {
           aria-label="Top Color Field — Click to toggle Play or Pause"
           className="rothko-field-top relative w-full basis-[58%] cursor-pointer group flex items-center justify-center"
           style={{
-            transform: `scale(${topBreathScaleX.toFixed(4)}, ${topBreathScaleY.toFixed(4)})`,
+            transform:
+              "scale(var(--rothko-breath-x, 1), var(--rothko-breath-y, 1))",
             transition: "transform 450ms ease-out",
           }}
         >
@@ -907,7 +1077,9 @@ export const App: React.FC = () => {
             }}
           >
             <span className="text-[10px] tracking-[0.42em] uppercase">
-              {isPlaying ? "Resonating · Click Canvas to Pause" : "Stillness · Click Canvas to Resonate"}
+              {isPlaying
+                ? "Resonating · Click Canvas to Pause"
+                : "Stillness · Click Canvas to Resonate"}
             </span>
           </div>
         </section>
@@ -919,11 +1091,12 @@ export const App: React.FC = () => {
         <section
           ref={horizonRef}
           onMouseDown={(e) => {
+            if (e.button !== 0) return;
             isSeekingRef.current = true;
             seekFromClientX(e.clientX);
           }}
           aria-label="Middle Horizon Band — Drag horizontally to seek"
-          className=" relative w-full basis-[10%] min-h-[42px] max-h-[82px] cursor-ew-resize flex items-center my-0.5"
+          className="relative w-full basis-[10%] min-h-[42px] max-h-[82px] cursor-ew-resize flex items-center my-0.5"
         >
           {/* Base horizon atmospheric band */}
           <div
@@ -944,7 +1117,7 @@ export const App: React.FC = () => {
               width: `${Math.max(4, progressPercent)}%`,
               background: `linear-gradient(90deg, ${activePalette.horizonBand} 0%, ${activePalette.horizonBleed} 78%, ${activePalette.horizonBleed}00 100%)`,
               filter: "blur(11px)",
-              boxShadow: `0 0 ${horizonGlowSpread}px 10px ${activePalette.horizonBleed}88`,
+              boxShadow: `0 0 var(--rothko-horizon-glow, 22px) 10px ${activePalette.horizonBleed}88`,
               borderRadius: "20px",
               transition: isSeekingRef.current
                 ? "none"
@@ -984,15 +1157,11 @@ export const App: React.FC = () => {
         <section
           ref={bottomFieldRef}
           onMouseDown={(e) => {
+            if (e.button !== 0) return;
             // Ignore clicks on subtle track navigation micro-triggers
             if ((e.target as HTMLElement).closest("[data-nav-trigger]")) return;
             isAdjustingVolumeRef.current = true;
             updateVolumeFromClientY(e.clientY);
-          }}
-          onWheel={(e) => {
-            e.preventDefault();
-            const step = e.deltaY < 0 ? 0.04 : -0.04;
-            adjustVolumeRelative(step);
           }}
           aria-label="Bottom Color Field — Scroll or drag vertically to adjust volume"
           className="relative w-full basis-[30%] cursor-ns-resize flex flex-col justify-end p-7 sm:p-10"
@@ -1046,7 +1215,9 @@ export const App: React.FC = () => {
                   : "No Canvas Loaded"}
               </div>
               <h1 className="text-sm sm:text-base md:text-lg font-light tracking-[0.22em] uppercase leading-relaxed">
-                {currentTrack ? currentTrack.title : "Drop Audio Folder onto Canvas"}
+                {currentTrack
+                  ? currentTrack.title
+                  : "Drop Audio Folder onto Canvas"}
               </h1>
             </div>
 
@@ -1097,12 +1268,30 @@ export const App: React.FC = () => {
       </main>
 
       {/* =====================================================================
+          GLOBAL PROCEDURAL CANVAS GRAIN & MATTE OIL PIGMENT TEXTURE OVERLAY
+          Layered over the color fields (z-20) but beneath interactive drawers (z-40)
+      ====================================================================== */}
+      <div
+        className="pointer-events-none fixed inset-0 z-20 opacity-90 mix-blend-overlay"
+        style={{
+          filter: "url(#rothko-canvas-grain)",
+        }}
+      />
+      <div
+        className="pointer-events-none fixed inset-0 z-20 rothko-vignette"
+        style={{
+          boxShadow: `inset 0 0 110px 36px ${activePalette.ground}`,
+          transition: "box-shadow 5200ms ease",
+        }}
+      />
+
+      {/* =====================================================================
           FAR-RIGHT FEATHERED EDGE TRIGGER FOR MINIMALIST PLAYLIST DRAWER
       ====================================================================== */}
       <div
         onClick={() => setDrawerOpen((v) => !v)}
         title="Click far-right feathered edge or press L to toggle Playlist Drawer"
-        className="fixed top-12 bottom-12 right-0 w-5 z-20 cursor-pointer group flex items-center justify-center"
+        className="fixed top-12 bottom-12 right-0 w-5 z-30 cursor-pointer group flex items-center justify-center"
       >
         <div
           className="w-1.5 h-32 rounded-full transition-all duration-700 group-hover:h-48"
@@ -1201,8 +1390,8 @@ export const App: React.FC = () => {
             <div className="grid grid-cols-2 gap-2 pt-1">
               {CURATED_ROTHKO_PALETTES.map((pal, idx) => {
                 const isSelected =
-                  !extractedPalette &&
-                  paletteIndex % CURATED_ROTHKO_PALETTES.length === idx;
+                  !(autoExtractCoverPalette && extractedPalette) &&
+                  normalizedPaletteIndex === idx;
                 return (
                   <button
                     key={pal.id}
@@ -1245,9 +1434,7 @@ export const App: React.FC = () => {
                 key={t.id}
                 onClick={() => selectTrack(idx, true)}
                 className={`w-full text-left py-2.5 px-3 rounded-xl transition-all duration-500 flex items-baseline justify-between gap-4 ${
-                  active
-                    ? "opacity-100"
-                    : "opacity-50 hover:opacity-85"
+                  active ? "opacity-100" : "opacity-50 hover:opacity-85"
                 }`}
                 style={{
                   background: active
@@ -1340,7 +1527,7 @@ export const App: React.FC = () => {
               <div>Cycle 6 Iconic Rothko Palettes</div>
 
               <div className="opacity-60">H</div>
-              <div>Toggle Idle Fade (12% vs 0% Vanish)</div>
+              <div>Toggle Idle Fade (13% vs 0% Vanish)</div>
 
               <div className="opacity-60">F</div>
               <div>Toggle Gallery Fullscreen</div>
@@ -1369,23 +1556,6 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* =====================================================================
-          GLOBAL PROCEDURAL CANVAS GRAIN & MATTE OIL PIGMENT TEXTURE OVERLAY
-      ====================================================================== */}
-      <div
-        className="pointer-events-none fixed inset-0 z-40 opacity-90 mix-blend-overlay"
-        style={{
-          filter: "url(#rothko-canvas-grain)",
-        }}
-      />
-      <div
-        className="pointer-events-none fixed inset-0 z-40 rothko-vignette"
-        style={{
-          boxShadow: `inset 0 0 110px 36px ${activePalette.ground}`,
-          transition: "box-shadow 5200ms ease",
-        }}
-      />
     </div>
   );
 };
