@@ -66,15 +66,15 @@ There are no conventional window frames, arrow buttons, or sliders — **the pla
 
 ## Prebuilt Binaries (Linux / Windows / macOS)
 
-Download ready-to-run packages from **[Releases (v1.0.0)](https://github.com/yunoarasaka/rothko-player/releases)**:
+Download ready-to-run packages from **[Releases (v1.0.1)](https://github.com/yunoarasaka/rothko-player/releases)**:
 
 - **Ubuntu / Debian Linux (`.deb` with built-in `--no-sandbox` wrapper and AppArmor profile):**
   ```bash
-  sudo dpkg -i RothkoPlayer-1.0.0-linux.deb
+  sudo dpkg -i RothkoPlayer-1.0.1-linux.deb
   rothko-player
   ```
-- **Windows (`x64 .zip`):** extract `RothkoPlayer-1.0.0-win-x64.zip` and run `RothkoPlayer.exe`.
-- **macOS (`.zip`):** extract `RothkoPlayer-1.0.0-mac.zip` and open `ROTHKO.app`.
+- **Windows (`x64 .zip`):** extract `RothkoPlayer-1.0.1-win-x64.zip` and run `RothkoPlayer.exe`.
+- **macOS (`.zip`):** extract `RothkoPlayer-1.0.1-mac.zip` and open `ROTHKO.app`.
 
 ---
 
